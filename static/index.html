@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini KV Store Dashboard</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 800px;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: 18px;
+      margin-top: 24px;
+    }
+    .subtitle {
+      color: #9ca3af;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid #1f2937;
+    }
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #020617;
+      color: #e5e7eb;
+      margin-bottom: 8px;
+    }
+    input:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: none;
+      cursor: pointer;
+      background: #38bdf8;
+      color: #020617;
+      font-weight: 600;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    button.secondary {
+      background: #4b5563;
+      color: #e5e7eb;
+      margin-left: 8px;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .row .card {
+      flex: 1 1 240px;
+    }
+    pre {
+      background: #020617;
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      border: 1px solid #1f2937;
+      font-size: 13px;
+    }
+    .status {
+      font-size: 13px;
+      margin-top: 6px;
+      color: #a5b4fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Mini KV Store</h1>
+    <div class="subtitle">
+      Two-node replicated store · Backed by JSON files · This UI talks to the current node.
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h2>Set Key</h2>
+        <label for="set-key">Key</label>
+        <input id="set-key" placeholder="e.g. city" />
+
+        <label for="set-value">Value</label>
+        <input id="set-value" placeholder="e.g. Vancouver" />
+        
+        <label for="set-ttl">TTL (seconds, optional)</label>
+        <input id="set-ttl" placeholder="e.g. 60" />
+        
+        <button onclick="setKey()">Set</button>
+        <div id="set-status" class="status"></div>
+        
+       
+      </div>
+
+      <div class="card">
+        <h2>Get Key</h2>
+        <label for="get-key">Key</label>
+        <input id="get-key" placeholder="e.g. city" />
+        <button onclick="getKey()">Get</button>
+        <div id="get-result" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Delete Key</h2>
+        <label for="delete-key">Key</label>
+        <input id="delete-key" placeholder="e.g. city" />
+        <button class="secondary" onclick="deleteKey()">Delete</button>
+        <div id="delete-result" class="status"></div>
+      </div>
+
+
+    </div>
+
+    <div class="card">
+      <h2>All Keys</h2>
+      <button onclick="loadKeys()">Refresh</button>
+      <pre id="keys-output">[]</pre>
+    </div>
+
+    <div class="card">
+      <h2>Node Info</h2>
+      <button onclick="loadInfo()">Refresh</button>
+      <pre id="info-output">{}</pre>
+    </div>
+  </div>
+
+  <script>
+    async function setKey() {
+      const key = document.getElementById("set-key").value.trim();
+      const value = document.getElementById("set-value").value.trim();
+      const ttl = document.getElementById("set-ttl").value.trim();
+      const statusEl = document.getElementById("set-status");
+
+      if (!key || !value) {
+        statusEl.textContent = "Key and value are required.";
+        return;
+      }
+
+      let url = `/set?key=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`;
+      if (ttl) {
+        url += `&ttl=${encodeURIComponent(ttl)}`;
+      }
+
+      try {
+        const res = await fetch(url, { method: "POST" });
+        const data = await res.json();
+        statusEl.textContent = "Saved: " + JSON.stringify(data);
+        loadKeys();
+      } catch (err) {
+        statusEl.textContent = "Error: " + err;
+      }
+    }
+
+    async function getKey() {
+      const key = document.getElementById("get-key").value.trim();
+      const resultEl = document.getElementById("get-result");
+
+      if (!key) {
+        resultEl.textContent = "Key is required.";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/get?key=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        resultEl.textContent = JSON.stringify(data);
+      } catch (err) {
+        resultEl.textContent = "Error: " + err;
+      }
+    }
+
+    async function loadKeys() {
+      const out = document.getElementById("keys-output");
+      try {
+        const res = await fetch("/keys");
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = "Error: " + err;
+      }
+    }
+
+    async function loadInfo() {
+      const out = document.getElementById("info-output");
+      try {
+        const res = await fetch("/info");
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = "Error: " + err;
+      }
+    }
+
+    async function deleteKey() {
+      const key = document.getElementById("delete-key").value.trim();
+      const resultEl = document.getElementById("delete-result");
+
+      if (!key) {
+        resultEl.textContent = "Key is required.";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/delete?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+        });
+        const data = await res.json();
+        resultEl.textContent = JSON.stringify(data);
+        // refresh keys list after delete
+        loadKeys();
+      } catch (err) {
+        resultEl.textContent = "Error: " + err;
+      }
+    }
+
+    // Auto-load on page open
+    loadKeys();
+    loadInfo();
+  </script>
+</body>
+</html>

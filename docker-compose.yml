@@ -1,0 +1,30 @@
+version: "3.9"
+
+services:
+  node1:
+    build: .
+    container_name: mini-kv-node1
+    environment:
+      - PORT=5000
+      - PEERS=http://node2:5001
+    ports:
+      - "5000:5000"
+    # Uncomment if you want to persist data files outside the container:
+    # volumes:
+    #   - node1-data:/app
+
+  node2:
+    build: .
+    container_name: mini-kv-node2
+    environment:
+      - PORT=5001
+      - PEERS=http://node1:5000
+    ports:
+      - "5001:5001"
+    # volumes:
+    #   - node2-data:/app
+
+# Optional named volumes (only needed if you uncomment the volumes above)
+#volumes:
+#  node1-data:
+#  node2-data:
